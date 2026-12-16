@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -175,11 +177,11 @@ fun PrivacyProofScreen(
                             fontWeight = FontWeight.Bold
                         )
 
-                        Row(
+                        LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            ThemePreference.entries.forEach { pref ->
+                            items(ThemePreference.entries) { pref ->
                                 FilterChip(
                                     selected = state.themePreference == pref,
                                     onClick = { onThemeChange(pref) },
@@ -190,7 +192,8 @@ fun PrivacyProofScreen(
                                                 ThemePreference.DARK -> "Dark"
                                                 ThemePreference.LIGHT -> "Light"
                                                 ThemePreference.SYSTEM -> "Auto"
-                                            }
+                                            },
+                                            maxLines = 1
                                         )
                                     }
                                 )
@@ -238,7 +241,7 @@ fun PrivacyProofScreen(
                 }
 
                 Text(
-                    text = "ZenDoc v1.0.0 • Open-Source Offline Studio by Rudra Pratap (rudra94225)",
+                    text = "ZenDoc v1.0.1 • Open-Source Offline Studio by Rudra Pratap (rudra94225)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

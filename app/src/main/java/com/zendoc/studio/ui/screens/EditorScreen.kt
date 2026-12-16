@@ -5,6 +5,8 @@ package com.zendoc.studio.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,23 +144,27 @@ fun EditorScreen(
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding(),
                     contentAlignment = Alignment.Center
                 ) {
+                    val btnPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                     Row(
                         modifier = Modifier
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilledTonalButton(
                             onClick = { showPresetSheet = true },
-                            modifier = Modifier.weight(0.9f)
+                            contentPadding = btnPadding,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Preset")
+                            Spacer(Modifier.width(5.dp))
+                            Text("Preset", maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = {
@@ -166,11 +172,12 @@ fun EditorScreen(
                                 onShare()
                             },
                             enabled = state.resizeResult != null && !state.isProcessing,
-                            modifier = Modifier.weight(0.9f)
+                            contentPadding = btnPadding,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Share")
+                            Spacer(Modifier.width(5.dp))
+                            Text("Share", maxLines = 1, softWrap = false)
                         }
                         Button(
                             onClick = {
@@ -178,11 +185,12 @@ fun EditorScreen(
                                 onSave()
                             },
                             enabled = state.resizeResult != null && !state.isProcessing,
-                            modifier = Modifier.weight(1.2f)
+                            contentPadding = btnPadding,
+                            modifier = Modifier.weight(1.1f)
                         ) {
                             Icon(Icons.Rounded.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Save")
+                            Spacer(Modifier.width(5.dp))
+                            Text("Save", maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -427,17 +435,15 @@ private fun KbMeterCard(
                 color = if (isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = statusText,
                     style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
                     color = if (isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                 )
                 Text(
-                    text = "Q=$qualityUsed • ${dpi ?: "-"} DPI • EXIF Stripped",
+                    text = "Quality $qualityUsed • ${dpi ?: "-"} DPI • EXIF & GPS Stripped",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
