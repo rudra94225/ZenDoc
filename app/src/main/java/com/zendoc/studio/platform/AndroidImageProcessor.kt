@@ -5,11 +5,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import com.zendoc.studio.engine.FormPreset
 import com.zendoc.studio.engine.ImageEncoder
@@ -39,22 +41,58 @@ data class ProcessedOutput(
 
 /**
  * Memory-safe Android image pipeline:
- * 1. Two-pass inSampleSize decoding (prevents OOM on 2-4GB devices & Android 17 memory caps)
- * 2. Applies EXIF orientation BEFORE re-encoding (so photos never save upside-down while EXIF/GPS gets stripped)
- * 3. Supports Form Photo center-crop + optional Name/DOP white bottom strip
- * 4. Supports Signature adaptive shadow removal + aspect-fit on pure white canvas
+ * 1. Uses ImageDecoder (API 28+) with ALLOCATOR_SOFTWARE & downsampling (handles HEIC/WebP/PNG/JPG + EXIF auto-rotation)
+ *    with a fixed two-pass BitmapFactory + ExifInterface fallback for API 26-27 or unusual providers.
+ * 2. Applies EXIF orientation BEFORE re-encoding (so photos never save sideways while EXIF/GPS gets stripped).
+ * 3. Supports Form Photo center-crop + optional Name/DOP white bottom strip.
+ * 4. Supports Signature adaptive shadow removal + aspect-fit on pure white canvas.
  */
 class AndroidImageProcessor(private val context: Context) {
 
     private val resizeEngine = ResizeEngine()
 
     fun decodeOrientedSampled(uri: Uri, maxEdge: Int = 1600): Bitmap {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val decodedByImageDecoder = runCatching {
+                val source = ImageDecoder.createSource(context.contentResolver, uri)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    // CRITICAL: Software allocator required so Canvas/getPixels never crash on Hardware Bitmaps
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = false
+                    val srcW = info.size.width
+                    val srcH = info.size.height
+                    val largest = max(srcW, srcH)
+                    if (largest > maxEdge) {
+                        val scale = maxEdge.toFloat() / largest.toFloat()
+                        val targetW = max(1, (srcW * scale).toInt())
+                        val targetH = max(1, (srcH * scale).toInt())
+                        decoder.setTargetSize(targetW, targetH)
+                    }
+                }
+            }.getOrNull()
+
+            if (decodedByImageDecoder != null) {
+                return decodedByImageDecoder
+            }
+        }
+
+        return decodeWithBitmapFactory(uri, maxEdge)
+    }
+
+    private fun decodeWithBitmapFactory(uri: Uri, maxEdge: Int): Bitmap {
         val orientation = readExifOrientation(uri)
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { stream ->
+        val boundsStream = context.contentResolver.openInputStream(uri)
+            ?: error("Unable to open image stream")
+        boundsStream.use { stream ->
+            // Note: decodeStream intentionally returns null when inJustDecodeBounds = true
             BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: error("Unable to open image stream")
+        }
+
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            error("Unsupported or corrupted image format")
+        }
 
         var sampleSize = 1
         val largest = max(bounds.outWidth, bounds.outHeight)
@@ -67,7 +105,9 @@ class AndroidImageProcessor(private val context: Context) {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
 
-        val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+        val decodeStream = context.contentResolver.openInputStream(uri)
+            ?: error("Unable to open image stream for decoding")
+        val decoded = decodeStream.use { stream ->
             BitmapFactory.decodeStream(stream, null, decodeOpts)
         } ?: error("Failed to decode bitmap")
 
@@ -138,7 +178,6 @@ class AndroidImageProcessor(private val context: Context) {
         inkStrength: Float,
         autoCrop: Boolean
     ): Bitmap {
-        // Keep signature processing fast & memory-safe (cap at 1200px longest side)
         val working = if (max(bitmap.width, bitmap.height) > 1200) {
             val scale = 1200f / max(bitmap.width, bitmap.height)
             Bitmap.createScaledBitmap(
