@@ -19,6 +19,7 @@ import com.zendoc.studio.platform.RecentExport
 import com.zendoc.studio.platform.ThemePreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -115,7 +116,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
                     processor.decodeOrientedSampled(uri)
                 }
                 _uiState.update { it.copy(originalBitmap = decoded) }
-                reprocessCurrent()
+                reprocessCurrent(debounceMs = 0L)
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -132,10 +133,13 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 selectedPreset = preset,
                 activeMode = preset.type,
+                options = it.options.copy(
+                    allowSafeMinKbPadding = preset.type == PresetType.SIGNATURE
+                ),
                 savedMessage = null
             )
         }
-        reprocessCurrent()
+        reprocessCurrent(debounceMs = 0L)
     }
 
     fun rotate90() {
@@ -143,7 +147,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
             val nextRot = (it.options.rotationDegrees + 90) % 360
             it.copy(options = it.options.copy(rotationDegrees = nextRot), savedMessage = null)
         }
-        reprocessCurrent()
+        reprocessCurrent(debounceMs = 0L)
     }
 
     fun updateDopOptions(enabled: Boolean, name: String, date: String) {
@@ -157,7 +161,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
                 savedMessage = null
             )
         }
-        reprocessCurrent()
+        reprocessCurrent(debounceMs = 140L)
     }
 
     fun updateSignatureOptions(inkStrength: Float, autoCrop: Boolean, safePadding: Boolean) {
@@ -171,7 +175,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
                 savedMessage = null
             )
         }
-        reprocessCurrent()
+        reprocessCurrent(debounceMs = 120L)
     }
 
     fun addCustomPreset(preset: FormPreset) {
@@ -184,7 +188,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         if (_uiState.value.originalBitmap != null) {
-            reprocessCurrent()
+            reprocessCurrent(debounceMs = 0L)
         }
     }
 
@@ -200,7 +204,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(presets = updated, selectedPreset = nextSelected)
         }
         if (_uiState.value.originalBitmap != null && nextSelected != null) {
-            reprocessCurrent()
+            reprocessCurrent(debounceMs = 0L)
         }
     }
 
@@ -268,7 +272,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(reducedEffects = enabled) }
     }
 
-    private fun reprocessCurrent() {
+    private fun reprocessCurrent(debounceMs = 0L) {
         val source = _uiState.value.originalBitmap ?: return
         val preset = _uiState.value.selectedPreset ?: return
         val options = _uiState.value.options
