@@ -229,7 +229,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
                     dimensions = "${result.width}x${result.height}",
                     timestampMillis = System.currentTimeMillis()
                 )
-                val datedHistory = dataStore.addRecentExport(entry)
+                val updatedHistory = dataStore.addRecentExport(entry)
                 _uiState.update {
                     it.copy(
                         recentExports = updatedHistory,
@@ -272,7 +272,7 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(reducedEffects = enabled) }
     }
 
-        private fun reprocessCurrent(debounceMs: Long = 0L) {
+    private fun reprocessCurrent(debounceMs: Long = 0L) {
         val source = _uiState.value.originalBitmap ?: return
         val preset = _uiState.value.selectedPreset ?: return
         val options = _uiState.value.options
@@ -280,10 +280,6 @@ class ZenDocViewModel(application: Application) : AndroidViewModel(application) 
         processJob?.cancel()
         processJob = viewModelScope.launch {
             if (debounceMs > 0L) delay(debounceMs)
-            _uiState.update { it.copy(isProcessing = true, errorMessage = null) }
-
-        processJob?.cancel()
-        processJob = viewModelScope.launch {
             _uiState.update { it.copy(isProcessing = true, errorMessage = null) }
             try {
                 val output = withContext(Dispatchers.Default) {
